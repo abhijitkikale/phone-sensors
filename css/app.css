@@ -417,3 +417,8 @@ canvas.proto, canvas.ruler-cv, canvas.meas-cv { position: relative; width: 100%;
 .cal-bar { height: 28px; background: var(--tape); color: var(--on-tape); border-radius: 4px; font: 600 12px/28px sans-serif; text-align: center; overflow: hidden; white-space: nowrap; max-width: 100%; }
 .hero-v.sm { font-size: 30px; }
 .hero-s { font-size: 14px; opacity: .85; }
+
+.update-bar { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 90; display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--surface, #fff); padding: 10px 12px; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.update-bar span { flex: 1; font-weight: 600; }
+.update-bar .btn { min-height: 38px; }
+.update-bar .btn.ghost { background: transparent; color: inherit; border-color: rgba(255,255,255,.4); }

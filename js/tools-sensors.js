@@ -34,13 +34,28 @@
   }
   async function wake() { try { if (navigator.wakeLock) { const l = await navigator.wakeLock.request('screen'); return () => l.release().catch(() => {}); } } catch (e) { /* ignore */ } return () => {}; }
   // Start/Stop bar. start() returns a stop function. noData(ms) can be called by the tool to report silence.
+  const INTRO = {
+    'Start compass': ['Find your direction', 'Uses the phone’s orientation sensors while this screen is open. Nothing is recorded or sent.'],
+    'Start level': ['Check if a surface is level', 'Uses the tilt sensors while this screen is open. Nothing is recorded or sent.'],
+    'Start motion meter': ['Feel how much it moves', 'Uses the motion sensors while this screen is open. Nothing is recorded or sent.'],
+    'Start counting': ['Count your steps', 'Uses the motion sensors while this screen is open. Nothing is recorded or sent.'],
+    'Start sound meter': ['Measure how loud it is', 'Uses the microphone to estimate loudness while this screen is open. Sound is never recorded or saved. You will be asked to allow the microphone.'],
+    'Start tuner': ['Find the note you are playing', 'Uses the microphone to hear one note at a time. Sound is never recorded or saved. You will be asked to allow the microphone.'],
+    'Start speedometer': ['See how fast you are moving', 'Uses GPS while this screen is open. Your position stays on this phone. You will be asked to allow location.'],
+    'Start location': ['See exactly where you are', 'Uses GPS while this screen is open. Your position stays on this phone. You will be asked to allow location.'],
+    'Start torch': ['Use the camera flash as a torch', 'Needs the camera only to switch the flash on. No picture is taken or shown. You will be asked to allow the camera.'],
+    'Start camera': ['Look through the camera', 'The picture is processed live on this phone and never saved or sent. You will be asked to allow the camera.'],
+    'Start metal finder': ['Find iron, steel and magnets', 'Uses the magnetic sensor while this screen is open. Nothing is recorded or sent.'],
+  };
   function runner(o) {
     let stopFn = null, running = false, rel = null;
+    const intro = INTRO[o.label] || o.intro;
+    const introEl = intro ? h('div', { class: 'card intro-card' }, h('h3', {}, intro[0]), h('p', {}, intro[1])) : null;
     const status = h('p', { class: 'hint run-status' }, o.idle || 'Tap Start to begin.');
     const b = btn(o.label || 'Start', toggle, '');
     b.classList.add('block');
     const api = {
-      el: h('div', { class: 'stack run-bar' }, b, status),
+      el: h('div', { class: 'stack run-bar' }, introEl, b, status),
       get running() { return running; },
       say(t, bad) { status.textContent = t; status.classList.toggle('bad', !!bad); },
       stop,
@@ -51,14 +66,14 @@
       try {
         stopFn = await o.start(api);
         rel = await wake();
-        running = true; b.textContent = o.stopLabel || 'Stop'; b.classList.add('ghost'); api.say(o.live || 'Running. Readings stay on this phone.');
+        running = true; if (introEl) introEl.classList.add('hidden'); b.textContent = o.stopLabel || 'Stop'; b.classList.add('ghost'); api.say(o.live || 'Running. Readings stay on this phone.');
       } catch (e) { api.say(explain(e, o.what || 'this sensor'), true); }
       b.disabled = false;
     }
     function stop() {
       if (stopFn) { try { stopFn(); } catch (e) { /* ignore */ } stopFn = null; }
       if (rel) { rel(); rel = null; }
-      running = false; b.textContent = o.label || 'Start'; b.classList.remove('ghost');
+      running = false; if (introEl) introEl.classList.remove('hidden'); b.textContent = o.label || 'Start'; b.classList.remove('ghost');
       if (o.idleAfter !== false) api.say(o.idle || 'Stopped.');
     }
     return api;
@@ -79,6 +94,8 @@
     g.stroke();
   }
   const canvas = (hgt) => h('canvas', { class: 'plot', style: 'height:' + (hgt || 120) + 'px', 'aria-hidden': 'true' });
+  const FULL = ['North', 'North-northeast', 'Northeast', 'East-northeast', 'East', 'East-southeast', 'Southeast', 'South-southeast', 'South', 'South-southwest', 'Southwest', 'West-southwest', 'West', 'West-northwest', 'Northwest', 'North-northwest'];
+  const meanEl = () => h('div', { class: 'mean' });
   const CARD = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
   const card = (d) => CARD[Math.round((((d % 360) + 360) % 360) / 22.5) % 16];
 
@@ -111,14 +128,14 @@
         tx.textContent = t; dial.append(tx);
       });
       const svg = sv('svg', { viewBox: '0 0 240 240', class: 'dial-svg', role: 'img', 'aria-label': 'Compass dial' }, sv('circle', { cx: 120, cy: 120, r: 116, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }), dial, sv('path', { d: 'M120 2 l-9 16 h18 z', fill: css('--tape') || '#ffc20e', stroke: 'currentColor', 'stroke-width': 1.5 }));
-      const hero = h('div', { class: 'big-read' }, '—'), sub = h('div', { class: 'hint center' }, 'Waiting for a reading');
+      const hero = h('div', { class: 'big-read' }, '—'), sub = h('div', { class: 'hint center' }, 'Waiting for a reading'), meanC = meanEl();
       const extra = h('div', { class: 'card' });
       const holdB = btn('Hold reading', () => { held = !held; holdB.textContent = held ? 'Release' : 'Hold reading'; }, 'ghost');
       function paint(note) {
         if (heading == null) return;
         dial.setAttribute('transform', `rotate(${-heading} 120 120)`); table.mark(Math.round(heading / 45) % 8);
         hero.textContent = Math.round(heading) % 360 + '° ' + card(heading);
-        sub.textContent = note || 'Magnetic north';
+        sub.textContent = note || 'Magnetic north'; meanC.textContent = 'You are facing ' + FULL[Math.round(heading / 22.5) % 16].toLowerCase() + '.';
       }
       const table = ref('Directions on the dial', [[null, 'North (N)', '0°'], [null, 'North-east (NE)', '45°'], [null, 'East (E)', '90°'], [null, 'South-east (SE)', '135°'], [null, 'South (S)', '180°'], [null, 'South-west (SW)', '225°'], [null, 'West (W)', '270°'], [null, 'North-west (NW)', '315°']], 'Magnetic north is where a compass needle points. True north, the geographic pole, differs by a few degrees depending on where you are. This difference is called declination.');
       const run = runner({
@@ -147,7 +164,7 @@
           return () => { window.removeEventListener(ev, on, true); cs(); };
         },
       });
-      root.append(h('div', { class: 'stack' }, run.el, h('div', { class: 'dial-wrap' }, svg), hero, sub, holdB, extra, table));
+      root.append(h('div', { class: 'stack' }, run.el, h('div', { class: 'dial-wrap' }, svg), hero, meanC, sub, holdB, extra, table));
       return () => run.stop();
     },
   });
@@ -168,7 +185,9 @@
       const disc = h('div', { class: 'lvl-disc', role: 'img', 'aria-label': 'Bubble level' }, h('i', { class: 'cross h' }), h('i', { class: 'cross v' }), h('i', { class: 'ring' }), bubble);
       const tubeB = h('i', { class: 'bubble tube-b' });
       const tube = h('div', { class: 'lvl-tube', role: 'img', 'aria-label': 'Edge level' }, h('i', { class: 'tmark l' }), h('i', { class: 'tmark r' }), tubeB);
-      const hero = h('div', { class: 'hero' }), list = h('div', { class: 'card' }), holdInfo = h('p', { class: 'hint' });
+      const hero = h('div', { class: 'hero' }), list = h('div', { class: 'card' }), holdInfo = h('p', { class: 'hint' }), meanL = meanEl();
+      const tiltWord = (deg) => { const mm = Math.round(Math.tan((deg * Math.PI) / 180) * 1000); return deg < 0.6 ? 'Level. Safe to put things down here.' : deg < 2 ? 'Almost level. Raise the low side a touch.' : 'Clearly tilted: about ' + mm + ' mm of drop per metre.'; };
+      const slopeWord = (a) => (a < 1 ? 'Flat ground.' : a < 5 ? 'Gentle slope. Easy to walk or wheel.' : a < 10 ? 'Noticeable slope. A steep wheelchair ramp is about 5°.' : a < 20 ? 'Steep, like a steep road or a roof.' : a < 35 ? 'Very steep, like a staircase.' : 'Close to vertical.');
       const wrap = h('div', { class: 'stack center-col' });
       const wrapAngle = (a) => { while (a > 90) a -= 180; while (a < -90) a += 180; return a; };
       function paint() {
@@ -180,6 +199,7 @@
           const lvl = tot < 0.6;
           disc.classList.toggle('ok', lvl);
           hero.replaceChildren(h('div', { class: 'hero-l' }, lvl ? 'Level' : 'Off level by'), h('div', { class: 'hero-v' }, f1(tot, 1) + '°'));
+          meanL.textContent = tiltWord(tot);
           list.replaceChildren(rows(null, [['Left–right', f1(-tx, 1) + '°'], ['Front–back', f1(ty, 1) + '°']]));
         } else if (mode === 'edge') {
           const s = isIOS ? -1 : 1, ax = s * acc.x, ay = s * acc.y;
@@ -190,6 +210,7 @@
           const lvl = Math.abs(a) < 0.6;
           tube.classList.toggle('ok', lvl);
           hero.replaceChildren(h('div', { class: 'hero-l' }, lvl ? 'Level' : 'Off level by'), h('div', { class: 'hero-v' }, f1(Math.abs(a), 1) + '°'));
+          meanL.textContent = tiltWord(Math.abs(a));
           list.replaceChildren(rows(null, [['Angle', f1(a, 1) + '°'], ['Drop per metre', f1(Math.tan((a * Math.PI) / 180) * 1000, 0) + ' mm']]));
         } else {
           const m = Math.hypot(acc.x, acc.y, acc.z) || G;
@@ -197,6 +218,7 @@
           if (a < 0) a = 0;
           const shown = holdV != null ? holdV : a, t = Math.tan((shown * Math.PI) / 180);
           hero.replaceChildren(h('div', { class: 'hero-l' }, holdV != null ? 'Slope angle (held)' : 'Slope angle'), h('div', { class: 'hero-v' }, f1(shown, 1) + '°'));
+          meanL.textContent = slopeWord(shown);
           list.replaceChildren(rows(null, [['Grade', f1(t * 100, 1) + '%'], ['Rise over run', t > 0.005 ? '1 in ' + f1(1 / t, 1) : 'flat'], ['Rise per metre', f1(t * 1000, 0) + ' mm']]));
         }
       }
@@ -224,7 +246,7 @@
       const hold = btn('Hold angle', () => { if (mode !== 'slope') return ST.toast('Hold works in Slope mode'); if (holdV != null) { holdV = null; hold.textContent = 'Hold angle'; } else { const m = Math.hypot(acc.x, acc.y, acc.z) || G; holdV = Math.max(0, (Math.acos(Math.min(1, Math.abs(acc.z) / m)) * 180) / Math.PI - off.e); hold.textContent = 'Release'; } paint(); }, 'ghost');
       const reset = btn('Clear zero', () => { off.fx = off.fy = off.e = 0; paint(); ST.toast('Zero cleared'); }, 'ghost');
       wrap.append(disc, tube);
-      root.append(h('div', { class: 'stack' }, run.el, modeSeg, sideRow, wrap, hero, list, h('div', { class: 'btns' }, zero, hold), reset, table));
+      root.append(h('div', { class: 'stack' }, run.el, modeSeg, sideRow, wrap, hero, meanL, list, h('div', { class: 'btns' }, zero, hold), reset, table));
       paint();
       return () => run.stop();
     },
@@ -240,7 +262,9 @@
     },
     render(root) {
       const buf = []; let peak = 0, got = false, ff = null, ffLast = 0, lin = [];
-      const cv = canvas(140), now = h('div', { class: 'big-read' }, '—'), box = h('div', { class: 'card' });
+      const cv = canvas(140), now = h('div', { class: 'big-read' }, '—'), box = h('div', { class: 'card' }), meanM = meanEl();
+      const VIB = [[0.1, 'Calm'], [1, 'Gentle'], [3, 'Mild'], [6, 'High'], [10, 'Very high'], [1e9, 'Extreme']];
+      const vtable = ref('Vibration strength', [[null, 'Calm', 'under 0.1 m/s²'], [null, 'Gentle', '0.1 to 1 m/s²'], [null, 'Mild', '1 to 3 m/s²'], [null, 'High', '3 to 6 m/s²'], [null, 'Very high', '6 to 10 m/s²'], [null, 'Extreme', '10 m/s² and more']], 'Vibration here means how much the phone is shaking, ignoring gravity. A phone on a running washing machine is usually Mild to High.');
       let last = 0;
       function paint() { trace(cv, buf, 0, 4, css('--ink')); }
       const table = ref('How big is a g?', [[null, 'Sitting still', '1 g'], [null, 'Lift starting upward', 'about 1.1 g'], [null, 'Hard braking in a car', '0.8 to 1 g'], [null, 'Fast roller coaster', '3 to 5 g'], [null, 'Fighter pilot turn', 'up to 9 g'], [null, 'Phone dropped on a hard floor', '100 g or more']], '1 g is the pull of Earth’s gravity, 9.8 m/s². Weightless free fall reads close to 0 g.');
@@ -259,6 +283,8 @@
             if (t - last < 80) return; last = t;
             const rms = Math.sqrt(lin.reduce((s, v) => s + v * v, 0) / lin.length);
             now.textContent = f1(m, 2) + ' g';
+            const vi = VIB.findIndex((x) => rms < x[0]); vtable.mark(vi);
+            meanM.textContent = m < 0.3 ? 'Free fall: the phone is weightless right now.' : m > 2.5 ? 'A hard knock or shake.' : VIB[vi][1] + ' vibration. ' + (rms < 0.1 ? 'The phone is still.' : rms < 1 ? 'Like walking with it in your hand.' : rms < 3 ? 'Like a running appliance.' : 'Strong shaking.');
             paint();
             box.replaceChildren(rows(null, [['Peak', f1(peak, 2) + ' g'], ['Vibration (last second)', f1(rms, 2) + ' m/s²'], ['Free fall', ffLast > 120 ? f1(ffLast / 1000, 2) + ' s' + (ff != null ? ' and counting' : ' (last)') : 'none'], ...(ffLast > 120 ? [['Fall height if free', f1(0.5 * G * (ffLast / 1000) ** 2, 2) + ' m']] : [])]));
           };
@@ -268,7 +294,7 @@
         },
       });
       const clear = btn('Reset peak', () => { peak = 0; ffLast = 0; ff = null; buf.length = 0; ST.toast('Reset'); }, 'ghost');
-      root.append(h('div', { class: 'stack' }, run.el, now, cv, h('p', { class: 'hint' }, 'Graph runs from 0 to 4 g, last ten seconds'), box, clear, table));
+      root.append(h('div', { class: 'stack' }, run.el, now, meanM, cv, h('p', { class: 'hint' }, 'Graph runs from 0 to 4 g, last ten seconds'), box, clear, vtable, table));
       const ro = new ResizeObserver(paint); ro.observe(cv);
       return () => { run.stop(); ro.disconnect(); };
     },
@@ -285,12 +311,14 @@
     render(root) {
       const stride = ST.input({ type: 'number', value: kv.stride || '0.75' });
       let steps = 0, t0 = 0, times = [], got = false, avg = G, s = 0, prev = 0, lastStep = 0, armed = true, timer = null;
-      const hero = h('div', { class: 'hero' }), box = h('div', { class: 'card' });
+      const hero = h('div', { class: 'hero' }), box = h('div', { class: 'card' }), meanS = meanEl();
       const paint = () => {
         const len = parseFloat(stride.value) || 0.75, el = t0 ? (Date.now() - t0) / 1000 : 0;
         const rec = times.slice(-10), cad = rec.length > 2 ? ((rec.length - 1) / ((rec[rec.length - 1] - rec[0]) / 1000)) * 60 : 0;
         hero.replaceChildren(h('div', { class: 'hero-l' }, 'Steps'), h('div', { class: 'hero-v' }, String(steps)));
         const dist = steps * len;
+        const pi = !cad ? -1 : cad < 80 ? 0 : cad < 100 ? 1 : cad < 130 ? 2 : cad < 170 ? 3 : 4; table.mark(pi);
+        meanS.textContent = pi < 0 ? (steps ? 'Keep walking to see your pace.' : 'Start walking to count steps.') : ['A slow stroll.', 'An easy walk.', 'A brisk walk, which counts as moderate exercise.', 'Jogging pace.', 'Running fast.'][pi];
         box.replaceChildren(rows(null, [['Distance', dist >= 1000 ? f1(dist / 1000, 2) + ' km' : f1(dist, 0) + ' m'], ['Time', Math.floor(el / 60) + ':' + String(Math.floor(el % 60)).padStart(2, '0')], ['Pace', cad ? f1(cad, 0) + ' steps/min' : '—'], ['Speed', el > 5 ? f1((dist / el) * 3.6, 1) + ' km/h' : '—'], ['Rough energy', f1(steps * 0.04, 0) + ' kcal']]));
       };
       const table = ref('Pace guide', [[null, 'Slow stroll', 'under 80 steps/min'], [null, 'Easy walk', '80 to 100'], [null, 'Brisk walk (moderate effort)', 'about 100 to 130'], [null, 'Jogging', '150 to 170'], [null, 'Running fast', '170 to 190']], 'Many studies link about 7,000 to 8,000 steps a day with better health than very low activity, and more helps most people up to a point. Aim for what suits your own health and ask a professional if unsure.');
@@ -316,7 +344,7 @@
         },
       });
       const clear = btn('Reset', () => { steps = 0; times = []; t0 = run.running ? Date.now() : 0; paint(); }, 'ghost');
-      root.append(h('div', { class: 'stack' }, field('Stride length (m)', stride, 'About 0.4 × your height'), run.el, hero, box, clear, table));
+      root.append(h('div', { class: 'stack' }, field('Stride length (m)', stride, 'About 0.4 × your height'), run.el, hero, meanS, box, clear, table));
       paint();
       return () => { run.stop(); };
     },
@@ -417,7 +445,7 @@
             const med = [...recent].sort((x, y) => x - y)[Math.floor(recent.length / 2)];
             const midi = 69 + 12 * Math.log2(med / a4), r = Math.round(midi), cents = (midi - r) * 100;
             name.textContent = NOTES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
-            freq.textContent = f1(med, 1) + ' Hz   ' + (Math.abs(cents) < 3 ? 'in tune' : f1(Math.abs(cents), 0) + ' cents ' + (cents < 0 ? 'flat' : 'sharp'));
+            freq.textContent = f1(med, 1) + ' Hz   ' + (Math.abs(cents) < 3 ? 'in tune' : f1(Math.abs(cents), 0) + ' cents ' + (cents < 0 ? 'flat. Raise the pitch (tighten the string).' : 'sharp. Lower the pitch (loosen the string).'));
             needle.style.left = 50 + (Math.max(-50, Math.min(50, cents)) / 50) * 45 + '%'; gauge.classList.toggle('ok', Math.abs(cents) < 5);
             let bestN = null, bd = 1e9; strings.forEach(([n, fr]) => { const dd = Math.abs(Math.log2(med / fr)); if (dd < bd) { bd = dd; bestN = n; } });
             sRow.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', bd < 0.06 && c.dataset.n === bestN));
@@ -454,8 +482,10 @@
     render(root) {
       let unit = kv.spUnit || 'kmh', prev = null, top = 0, dist = 0, moving = 0, started = 0, cur = 0;
       const U = { kmh: ['km/h', 3.6], mph: ['mph', 2.23694], kn: ['knots', 1.94384], ms: ['m/s', 1] };
-      const hero = h('div', { class: 'hero' }), box = h('div', { class: 'card' });
+      const hero = h('div', { class: 'hero' }), box = h('div', { class: 'card' }), meanSp = meanEl();
       const paint = (acc, hd) => {
+        const kmh = cur * 3.6; const si = kmh < 1 ? -1 : kmh < 5.5 ? 0 : kmh < 8 ? 1 : kmh < 15 ? 2 : kmh < 30 ? 3 : kmh < 70 ? 4 : kmh < 140 ? 5 : kmh < 500 ? 6 : 7; if (typeof table !== 'undefined') table.mark(si === 6 ? 5 : si);
+        meanSp.textContent = kmh < 1 ? 'Standing still.' : ['Walking pace.', 'A brisk walk.', 'Jogging pace.', 'Cycling speed.', 'Town traffic speed.', 'Open-road or motorway speed.', 'Faster than any road vehicle.', 'Aircraft speed.'][si];
         const [lab, k] = U[unit];
         hero.replaceChildren(h('div', { class: 'hero-l' }, 'Speed in ' + lab), h('div', { class: 'hero-v' }, f1(cur * k, cur * k < 10 ? 1 : 0)));
         const el = started ? (Date.now() - started) / 1000 : 0;
@@ -484,7 +514,7 @@
       });
       const us = seg([['kmh', 'km/h'], ['mph', 'mph'], ['kn', 'knots'], ['ms', 'm/s']], unit, (v) => { unit = v; kv.spUnit = v; ST.store.save(); paint(); });
       const reset = btn('Reset trip', () => { top = 0; dist = 0; moving = 0; prev = null; started = Date.now(); paint(); }, 'ghost');
-      root.append(h('div', { class: 'stack' }, run.el, us, hero, box, reset, table)); paint();
+      root.append(h('div', { class: 'stack' }, run.el, us, hero, meanSp, box, reset, table)); paint();
       return () => run.stop();
     },
   });
@@ -504,8 +534,8 @@
       const paint = () => {
         if (!pos) { info.replaceChildren(h('p', { class: 'empty' }, 'Start to see where you are.')); }
         else {
-          const c = pos;
-          info.replaceChildren(rows(['Latitude, longitude', f1(c.lat, 6) + ', ' + f1(c.lon, 6)], [['Degrees, minutes', dms(c.lat, 'N', 'S') + '   ' + dms(c.lon, 'E', 'W')], ['Accuracy', '±' + f1(c.acc, 0) + ' m'], ['Altitude', c.alt != null ? f1(c.alt, 0) + ' m' + (c.altAcc ? ' (±' + f1(c.altAcc, 0) + ')' : '') : 'not available'], ['Heading', c.hd != null && Number.isFinite(c.hd) ? Math.round(c.hd) + '° ' + card(c.hd) : '—']]));
+          const c = pos; table.mark(c.acc <= 12 ? 4 : c.acc > 20 ? 5 : -1);
+          info.replaceChildren(rows(['Latitude, longitude', f1(c.lat, 6) + ', ' + f1(c.lon, 6)], [['Degrees, minutes', dms(c.lat, 'N', 'S') + '   ' + dms(c.lon, 'E', 'W')], ['Accuracy', '±' + f1(c.acc, 0) + ' m, ' + (c.acc <= 5 ? 'excellent' : c.acc <= 15 ? 'good' : c.acc <= 50 ? 'fair, move to open sky' : 'weak')], ['Altitude', c.alt != null ? f1(c.alt, 0) + ' m' + (c.altAcc ? ' (±' + f1(c.altAcc, 0) + ')' : '') : 'not available'], ['Heading', c.hd != null && Number.isFinite(c.hd) ? Math.round(c.hd) + '° ' + card(c.hd) : '—']]));
         }
         back.classList.toggle('hidden', !mark);
         if (mark) {
@@ -574,43 +604,76 @@
   /* ================= Colour finder ================= */
   const NAMED = [['Black', 0, 0, 0], ['White', 255, 255, 255], ['Grey', 128, 128, 128], ['Light grey', 200, 200, 200], ['Dark grey', 64, 64, 64], ['Red', 220, 30, 30], ['Dark red', 140, 20, 20], ['Orange', 245, 130, 20], ['Yellow', 250, 220, 30], ['Lime', 160, 220, 40], ['Green', 40, 160, 60], ['Dark green', 20, 90, 40], ['Teal', 20, 150, 150], ['Cyan', 40, 210, 230], ['Sky blue', 120, 190, 240], ['Blue', 30, 80, 210], ['Navy', 20, 30, 110], ['Purple', 130, 50, 180], ['Violet', 170, 110, 230], ['Pink', 245, 130, 190], ['Magenta', 210, 30, 150], ['Brown', 120, 70, 30], ['Tan', 205, 170, 120], ['Beige', 235, 220, 190], ['Maroon', 110, 20, 40], ['Olive', 120, 120, 30]];
   const toHsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let hh = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh *= 60; } return [Math.round(hh), Math.round(s * 100), Math.round(l * 100)]; };
+  const toCmyk = (r, g, b) => { const k = 1 - Math.max(r, g, b) / 255; if (k >= 1) return [0, 0, 0, 100]; const f = (v) => Math.round(((1 - v / 255 - k) / (1 - k)) * 100); return [f(r), f(g), f(b), Math.round(k * 100)]; };
+  const lightWord = (l) => (l < 15 ? 'very dark' : l < 35 ? 'dark' : l < 65 ? 'medium' : l < 85 ? 'light' : 'very light');
   register({
-    id: 'color', name: 'Colour finder', desc: 'Point the camera, read HEX, RGB and a name', cat: 'cam', icon: 'swatch',
-    keywords: 'colour color picker camera hex rgb hsl paint match eyedropper',
+    id: 'color', name: 'Colour finder', desc: 'Camera or photo colours with HEX, RGB, HSL, CMYK and a palette', cat: 'cam', icon: 'swatch',
+    keywords: 'colour color picker camera hex rgb hsl cmyk paint match eyedropper palette photo',
     how: {
-      steps: ['Tap Start and allow the camera.', 'Point the middle square at the colour. Natural light gives the truest result.', 'Tap Freeze to keep the colour, then copy the HEX code.'],
-      tip: 'Cameras adjust to the light, so colours shift under yellow or very bright light. Aim at something steady and avoid glare.',
+      steps: ['Tap Start camera and point the ring at a colour, or tap Photo to pick one from a picture on your phone.', 'Read the name, HEX, RGB, HSL and CMYK. Tap the copy button next to any of them.', 'Tap Add to palette to keep up to 20 colours on this phone.'],
+      tip: 'Colours depend on the light, so a reading is close, not exact. Aim at something steady and avoid glare. Pictures you pick stay on the phone.',
     },
     render(root) {
-      let frozen = false, hex = '#000000';
+      let frozen = false, cur = { r: 0, g: 0, b: 0 }, have = false;
       const video = h('video', { class: 'cam', playsinline: '', muted: '', autoplay: '', 'aria-label': 'Camera view' }); video.muted = true;
-      const target = h('i', { class: 'cam-target' }), view = h('div', { class: 'cam-wrap' }, video, target);
-      const sw = h('div', { class: 'swatch-big' }), box = h('div', { class: 'card' });
+      const photoCv = h('canvas', { class: 'cam hidden', 'aria-label': 'Picked photo, tap to choose a colour' });
+      const target = h('i', { class: 'cam-target' }), view = h('div', { class: 'cam-wrap hidden' }, video, photoCv, target);
+      const sw = h('div', { class: 'swatch-big' }, h('span', {}, 'Point at a colour')), box = h('div', { class: 'card' }), pal = h('div', { class: 'stack' }), meanC = meanEl();
+      let palette = kv.palette || [];
+      const hexOf = (c) => '#' + [c.r, c.g, c.b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const nameOf = (c) => { let best = NAMED[0], bd = 1e9; NAMED.forEach((n) => { const dd = (n[1] - c.r) ** 2 + (n[2] - c.g) ** 2 + (n[3] - c.b) ** 2; if (dd < bd) { bd = dd; best = n; } }); return best[0]; };
+      function show(c) {
+        cur = c; have = true; const hex = hexOf(c), [hh, ss, ll] = toHsl(c.r, c.g, c.b), cm = toCmyk(c.r, c.g, c.b);
+        sw.style.background = hex; sw.style.color = ll > 55 ? '#111' : '#fff'; sw.replaceChildren(h('span', {}, hex));
+        meanC.textContent = 'A ' + lightWord(ll) + (ss < 8 ? ' grey' : ' ' + nameOf(c).toLowerCase()) + '.';
+        const line = (l, v) => h('div', { class: 'row' }, h('span', {}, l), h('b', {}, v), h('button', { type: 'button', class: 'copy-b', 'aria-label': 'Copy ' + l, onclick: () => ST.copy(v) }, ST.icon('doc', 18)));
+        box.replaceChildren(line('HEX', hex), line('RGB', 'rgb(' + c.r + ', ' + c.g + ', ' + c.b + ')'), line('HSL', 'hsl(' + hh + ', ' + ss + '%, ' + ll + '%)'), line('CMYK', 'cmyk(' + cm.join('%, ') + '%)'), h('div', { class: 'row' }, h('span', {}, 'Closest name'), h('b', {}, nameOf(c))));
+      }
+      function drawPal() {
+        pal.replaceChildren(h('div', { class: 'h2' }, 'My palette  ·  ' + palette.length + ' of 20'), palette.length ? h('div', { class: 'pal' }, palette.map((hx, i) => h('button', { type: 'button', class: 'pal-sw', style: 'background:' + hx, 'aria-label': 'Palette colour ' + hx + '. Tap to copy, long press to remove.', onclick: () => ST.copy(hx), oncontextmenu: (e) => { e.preventDefault(); palette.splice(i, 1); save(); } }))) : h('p', { class: 'empty' }, 'Tap Add to palette to keep colours here.'), palette.length ? h('div', { class: 'btns' }, btn('Copy all', () => ST.copy(palette.join(', ')), 'ghost sm'), btn('Clear palette', () => { palette = []; save(); }, 'ghost sm')) : null, palette.length ? h('p', { class: 'hint' }, 'Tap a colour to copy it. Press and hold to remove it.') : null);
+      }
+      const save = () => { kv.palette = palette; ST.store.save(); drawPal(); };
       const cv = document.createElement('canvas'); cv.width = 32; cv.height = 32; const cx = cv.getContext('2d', { willReadFrequently: true });
       const run = runner({
         what: 'the camera', label: 'Start camera',
         async start() {
           if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('unsupported');
           const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+          view.classList.remove('hidden'); photoCv.classList.add('hidden'); video.classList.remove('hidden'); target.classList.remove('hidden');
           video.srcObject = stream; await video.play().catch(() => {});
           const iv = setInterval(() => {
             if (frozen || !video.videoWidth) return;
-            const s = Math.min(video.videoWidth, video.videoHeight) * 0.12, sx = video.videoWidth / 2 - s / 2, sy = video.videoHeight / 2 - s / 2;
-            cx.drawImage(video, sx, sy, s, s, 0, 0, 32, 32); const d = cx.getImageData(0, 0, 32, 32).data; let r = 0, g = 0, b = 0;
+            const sz = Math.min(video.videoWidth, video.videoHeight) * 0.12, sx = video.videoWidth / 2 - sz / 2, sy = video.videoHeight / 2 - sz / 2;
+            cx.drawImage(video, sx, sy, sz, sz, 0, 0, 32, 32); const d = cx.getImageData(0, 0, 32, 32).data; let r = 0, g = 0, b = 0;
             for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
-            const n = d.length / 4; r = Math.round(r / n); g = Math.round(g / n); b = Math.round(b / n);
-            hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
-            let best = NAMED[0], bd = 1e9; NAMED.forEach((c) => { const dd = (c[1] - r) ** 2 + (c[2] - g) ** 2 + (c[3] - b) ** 2; if (dd < bd) { bd = dd; best = c; } });
-            const [hh, ss, ll] = toHsl(r, g, b);
-            sw.style.background = hex;
-            box.replaceChildren(rows(['Looks like', best[0]], [['HEX', hex], ['RGB', `${r}, ${g}, ${b}`], ['HSL', `${hh}°, ${ss}%, ${ll}%`]]));
+            const n = d.length / 4; show({ r: Math.round(r / n), g: Math.round(g / n), b: Math.round(b / n) });
           }, 200);
           return () => { clearInterval(iv); stream.getTracks().forEach((x) => x.stop()); video.srcObject = null; };
         },
       });
-      const table = ref('Reading a HEX code', [['#FF0000', 'Red', '#FF0000'], ['#00A000', 'Green', '#00FF00'], ['#0000FF', 'Blue', '#0000FF'], ['#FFD400', 'Yellow (red + green)', '#FFFF00'], ['#000000', 'Black', '#000000'], ['#FFFFFF', 'White', '#FFFFFF']].map((x) => [x[0], x[1], x[2]]), 'A HEX code is three pairs of digits: red, green and blue, each from 00 (none) to FF (full). Equal amounts of all three give a grey.');
-      const fz = btn('Freeze', () => { frozen = !frozen; fz.textContent = frozen ? 'Unfreeze' : 'Freeze'; }, 'ghost'), cp = btn('Copy HEX', () => ST.copy(hex), 'ghost');
-      root.append(h('div', { class: 'stack' }, run.el, view, sw, box, h('div', { class: 'btns' }, fz, cp), table));
+      const file = h('input', { type: 'file', accept: 'image/*', class: 'hidden' });
+      file.addEventListener('change', () => {
+        const f = file.files && file.files[0]; if (!f) return;
+        run.stop(); const url = URL.createObjectURL(f), img = new Image();
+        img.onload = () => {
+          const mx = 900, k = Math.min(1, mx / Math.max(img.width, img.height)); photoCv.width = Math.round(img.width * k); photoCv.height = Math.round(img.height * k);
+          photoCv.getContext('2d').drawImage(img, 0, 0, photoCv.width, photoCv.height); URL.revokeObjectURL(url);
+          view.classList.remove('hidden'); video.classList.add('hidden'); target.classList.add('hidden'); photoCv.classList.remove('hidden'); frozen = true;
+          run.say('Tap the picture to choose a colour. Nothing leaves this phone.');
+        };
+        img.src = url; file.value = '';
+      });
+      photoCv.addEventListener('click', (e) => {
+        const r = photoCv.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * photoCv.width, y = ((e.clientY - r.top) / r.height) * photoCv.height;
+        const d = photoCv.getContext('2d').getImageData(Math.max(0, x - 3), Math.max(0, y - 3), 6, 6).data; let rr = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { rr += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        const n = d.length / 4; show({ r: Math.round(rr / n), g: Math.round(g / n), b: Math.round(b / n) });
+      });
+      const table = ref('Reading a HEX code', [['#FF0000', 'Red', '#FF0000'], ['#00A000', 'Green', '#00FF00'], ['#0000FF', 'Blue', '#0000FF'], ['#FFD400', 'Yellow (red + green)', '#FFFF00'], ['#000000', 'Black', '#000000'], ['#FFFFFF', 'White', '#FFFFFF']], 'A HEX code is three pairs of digits: red, green and blue, each from 00 (none) to FF (full). Equal amounts of all three give a grey. CMYK is the mix used in printing.');
+      const fz = btn('Freeze', () => { frozen = !frozen; fz.textContent = frozen ? 'Unfreeze' : 'Freeze'; }, 'ghost sm');
+      const ph = btn('Photo', () => file.click(), 'ghost sm');
+      const add = btn('Add to palette', () => { if (!have) return ST.toast('Pick a colour first'); const hx = hexOf(cur); if (palette.includes(hx)) return ST.toast('Already in your palette'); if (palette.length >= 20) return ST.toast('Palette is full (20)'); palette.push(hx); save(); }, 'sm');
+      root.append(h('div', { class: 'stack' }, run.el, view, sw, meanC, box, h('div', { class: 'btns' }, add, fz, ph), file, pal, table));
+      drawPal();
       return () => run.stop();
     },
   });
@@ -642,7 +705,7 @@
             const d = Math.abs(f - base) * sens; buf.push(d); if (buf.length > 300) buf.shift();
             if (d > 1.5) beep(d);
             const t = performance.now(); if (t - last < 100) return; last = t;
-            big.textContent = f1(d, 1) + ' µT'; paint();
+            big.textContent = f1(d, 1) + ' µT'; paint(); table.mark(d < 3 && f < 70 ? 0 : d < 20 ? 1 : d < 100 ? 2 : d < 1000 ? 3 : 4);
             box.replaceChildren(rows(null, [['Field strength', f1(f, 1) + ' µT'], ['Normal for here', f1(base, 1) + ' µT'], ['Change', d > 6 ? 'Strong, metal very close' : d > 2 ? 'Something magnetic nearby' : 'Nothing detected']]));
           });
           s.addEventListener('error', (ev) => api.say(explain(ev.error, 'the magnetic sensor'), true));
@@ -657,4 +720,5 @@
       return () => { run.stop(); ro.disconnect(); };
     },
   });
+  ST.sx = { runner, askMotion, explain, wake, trace, canvas, f1, meanEl, silence, card, FULL, hav, bearing, fdist, geo, toHsl, isIOS, css, warn };
 })();

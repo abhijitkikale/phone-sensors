@@ -1,11 +1,11 @@
 // Phone Sensors service worker: caches the app files so it opens offline after the first visit.
 // Strategy: serve from cache, refresh the cache in the background (updates show on the next open).
 // Bump CACHE when you add or rename files.
-const CACHE = 'phone-sensors-v1';
+const CACHE = 'phone-sensors-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css',
-  'js/core.js', 'js/tools-sensors.js', 'js/onboarding.js', 'js/app.js',
+  'js/core.js', 'js/tools-sensors.js', 'js/tools-sensors2.js', 'js/onboarding.js', 'js/app.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 

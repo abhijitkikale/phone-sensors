@@ -401,3 +401,19 @@ canvas.plot { display: block; width: 100%; border: 1.5px solid var(--rule); bord
 .flash-sym { font-size: 30vmin; line-height: 1; font-weight: 800; }
 .flash-hint { position: absolute; bottom: 36px; font-size: 14px; color: rgba(255,255,255,.55); }
 .chip .dot { margin-right: 6px; }
+
+/* tools-sensors3 */
+.sl-ov { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end; justify-content: center; padding: 16px; box-sizing: border-box; }
+.sl-ov.hidden { display: none; }
+.sl-panel { width: 100%; max-width: 420px; background: rgba(20,24,22,.94); color: #eee; border-radius: 20px; padding: 16px; display: grid; gap: 12px; }
+.sl-panel .hint { color: #bbb; } .sl-panel .toggle { color: #eee; }
+.sl-dots { display: flex; gap: 10px; overflow-x: auto; padding: 4px; }
+.sl-dot { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 2px solid #555; cursor: pointer; }
+.sl-dot.on { box-shadow: 0 0 0 3px #7fd8c8; }
+.proto-wrap { position: relative; border-radius: var(--r); overflow: hidden; background: var(--surface); }
+.proto-cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+canvas.proto, canvas.ruler-cv, canvas.meas-cv { position: relative; width: 100%; display: block; border-radius: var(--r); }
+.proto-cam.hidden { display: none; }
+.cal-bar { height: 28px; background: var(--tape); color: var(--on-tape); border-radius: 4px; font: 600 12px/28px sans-serif; text-align: center; overflow: hidden; white-space: nowrap; max-width: 100%; }
+.hero-v.sm { font-size: 30px; }
+.hero-s { font-size: 14px; opacity: .85; }

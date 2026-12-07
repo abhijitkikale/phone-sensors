@@ -1,15 +1,15 @@
 # Phone Sensors
 
-A pocket set of 18 tools that use your phone's sensors. Works offline, installs to the home screen,
+A pocket set of 23 tools that use your phone's sensors. Works offline, installs to the home screen,
 and keeps everything on the phone: nothing is recorded, saved or sent anywhere.
 
 | Group | Tools |
 |---|---|
-| Direction & tilt | Compass, Level (flat, edge, slope), Height & distance, Metal finder |
+| Direction & tilt | Compass, Level (flat, edge, slope), Protractor, Ruler (calibrated with a bank card), Camera measure (length, area, angle from a photo), Height & distance, Metal finder |
 | Motion | Motion meter (g-force, vibration, free fall), Steps |
 | Sound | Sound meter, Tuner |
-| Location | Speedometer, Location (with "mark this spot" to find your way back), Altitude (GPS height, climb and descent) |
-| Camera & light | Torch (steady, SOS, strobe), Colour finder (CMYK, palette, from a photo), Magnifier (zoom and high-contrast filters), Morse signal, Screen flash, Mirror, Light check (sensor lux if shared, otherwise a relative camera estimate) |
+| Location | Speedometer, Location (with "mark this spot" to find your way back), Altitude (GPS height, climb and descent), Location beacon (coordinates, Plus Code, share) |
+| Camera & light | Torch (steady, SOS, strobe), Colour finder (CMYK, palette, from a photo), Screen light (colour lamp), Magnifier (zoom and high-contrast filters), Morse signal, Screen flash, Mirror, Light check (sensor lux if shared, otherwise a relative camera estimate) |
 
 Every tool starts only when you tap Start, asks permission at that moment, explains what to do if it is
 declined, and switches the sensor off when you leave. Every tool also carries a reference table
